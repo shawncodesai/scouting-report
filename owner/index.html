@@ -73,9 +73,14 @@ document.getElementById('f').addEventListener('submit',async function(e){
   e.preventDefault();
   var pw=document.getElementById('pw').value,msg=document.getElementById('msg'),go=document.getElementById('go');
   msg.className='';msg.textContent='Unlocking...';go.disabled=true;
-  var res;
-  try{res=await dcpUnlock(pw,dcpGet);}
-  catch(err){
+  // A pasted password often carries a stray space, line break, invisible character or a "smart" dash.
+  // Try it as given, then tidied, then without any spaces, then in capitals.
+  var clean=pw.replace(/[\u200B-\u200D\u2060\uFEFF]/g,'').replace(/[\u00A0\u2000-\u200A\u202F\u3000\t\r\n]/g,' ').replace(/[\u2010-\u2015\u2212\uFE58\uFE63\uFF0D]/g,'-').replace(/[\u2018\u2019]/g,"'").replace(/[\u201C\u201D]/g,'"').trim();
+  var tries=[pw,clean,clean.replace(/ /g,''),clean.replace(/ /g,'').toUpperCase()].filter(function(v,i,l){return v&&l.indexOf(v)===i});
+  var memo={},getOnce=function(n){return memo[n]||(memo[n]=dcpGet(n));};
+  var res,err=null;
+  for(var ti=0;ti<tries.length&&!res;ti++){try{res=await dcpUnlock(tries[ti],getOnce);}catch(x){err=x;if(!(x&&x.name==='OperationError'))break;}}
+  if(!res){
     go.disabled=false;msg.className='err';
     msg.textContent=(err&&err.name==='OperationError')?'Wrong password.':'Could not unlock (wrong password, or the files did not load).';
     document.getElementById('pw').value='';return;
